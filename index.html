@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TickTock! Interactive Teaching Clock</title>
+
+  <!-- Web App Manifest & Icons (Android, iOS, Desktop) -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+
+  <!-- Mobile Web App / PWA Meta Tags -->
+  <meta name="theme-color" content="#FF6B6B" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TickTock" />
+
+  <!-- Self-contained offline stylesheet (no runtime CDN dependency) -->
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!-- Optional rounded Google Fonts (cached opportunistically by SW; falls back to rounded system fonts offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+</head>
+
+<body class="min-h-screen lg:h-screen lg:overflow-hidden text-slate-800 flex flex-col">
+
+  <!-- Top Header Bar -->
+  <header class="w-full px-4 sm:px-6 py-2.5 flex items-center justify-between bg-white/75 backdrop-blur-md border-b border-slate-200/70 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-rose-500 to-orange-400 flex items-center justify-center shadow-sm text-white font-display font-bold text-lg shrink-0">
+        🕒
+      </div>
+      <div class="hidden sm:inline">
+        <h1 class="font-display font-bold text-base sm:text-lg leading-tight text-slate-800">
+          TickTock <span data-i18n="brandSuffix">Klok</span>
+        </h1>
+      </div>
+    </div>
+
+    <!-- Right Header Controls: Install App, Language Switcher, Sound Toggle & Mode Switch -->
+    <div class="flex items-center gap-1.5 sm:gap-2.5">
+      <!-- PWA Install App Button (Shown automatically when beforeinstallprompt fires) -->
+      <button
+        id="btn-install"
+        type="button"
+        class="hidden px-2.5 sm:px-3 py-1.5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-400 hover:from-rose-600 hover:to-orange-500 text-white text-xs sm:text-sm font-bold shadow-sm transition active:scale-95 items-center gap-1.5"
+      >
+        <span aria-hidden="true">📲</span>
+        <span data-i18n="installApp">Installeer app</span>
+      </button>
+
+      <!-- Scalable Language Switcher Combo Box (Populated from TRANSLATIONS) -->
+      <div class="relative flex items-center bg-slate-100 hover:bg-slate-200/70 rounded-2xl border border-slate-200/80 transition">
+        <span class="pl-2.5 pr-1 text-sm leading-none pointer-events-none select-none" aria-hidden="true">🌐</span>
+        <select
+          id="lang-select"
+          aria-label="Kies taal / Choose language"
+          class="appearance-none bg-transparent pr-7 py-1.5 text-xs sm:text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-400 rounded-2xl cursor-pointer"
+        >
+          <option value="nl" selected>Nederlands (NL)</option>
+          <option value="en">English (EN)</option>
+          <option value="tr">Türkçe (TR)</option>
+        </select>
+        <svg
+          class="w-3.5 h-3.5 text-slate-500 absolute right-2 pointer-events-none"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+        </svg>
+      </div>
+
+      <!-- Sound Effects Toggle -->
+      <button
+        id="btn-sound"
+        type="button"
+        title="Toggle gentle clock ticks"
+        class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition active:scale-95 flex items-center gap-1.5 text-xs font-bold"
+        aria-pressed="true"
+      >
+        <span id="sound-icon" class="text-base leading-none">🔊</span>
+        <span class="hidden md:inline" data-i18n="sound">Sound</span>
+      </button>
+
+      <!-- Practice vs Quiz Mode Segmented Switch -->
+      <div class="bg-slate-100 p-1 rounded-2xl flex items-center border border-slate-200/80">
+        <button
+          id="mode-practice"
+          type="button"
+          class="px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-blue-600 shadow-sm"
+          data-i18n="modePractice"
+        >
+          Practice
+        </button>
+        <button
+          id="mode-quiz"
+          type="button"
+          class="px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-800 flex items-center gap-1"
+        >
+          <span>⭐ <span data-i18n="modeQuiz">Quiz</span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid: Responsive two-column layout on tablet/desktop -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center overflow-y-auto lg:overflow-hidden">
+
+    <!-- LEFT / CENTER COLUMN: Interactive Analog Clock & Readouts -->
+    <section class="lg:col-span-7 flex flex-col items-center justify-center gap-3 w-full">
+
+      <!-- Quiz Prompt Banner (Visible only in Quiz Mode) -->
+      <div
+        id="quiz-banner"
+        class="hidden w-full max-w-md bg-white rounded-3xl px-4 py-3 shadow-sm border-2 border-amber-300 flex flex-col gap-2 animate-pop"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-600 bg-amber-100 px-2.5 py-0.5 rounded-full" data-i18n="challenge">
+              Challenge
+            </span>
+            <!-- Difficulty Pills -->
+            <div class="flex items-center bg-slate-100 rounded-full p-0.5 text-[11px] font-bold">
+              <button type="button" data-diff="easy" data-i18n="diffEasy" class="diff-btn px-2 py-0.5 rounded-full bg-white text-emerald-600 shadow-sm">Easy</button>
+              <button type="button" data-diff="medium" data-i18n="diffMedium" class="diff-btn px-2 py-0.5 rounded-full text-slate-500 hover:text-slate-700">Med</button>
+              <button type="button" data-diff="hard" data-i18n="diffHard" class="diff-btn px-2 py-0.5 rounded-full text-slate-500 hover:text-slate-700">Hard</button>
+            </div>
+          </div>
+
+          <!-- Streak Counter -->
+          <div class="flex items-center gap-1 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">
+            <span class="text-sm">🔥</span>
+            <span id="quiz-streak" class="text-xs font-extrabold text-orange-600">0</span>
+          </div>
+        </div>
+
+        <div class="text-center">
+          <p class="text-xs font-bold text-slate-400 uppercase tracking-wide" data-i18n="setClockTo">Set the clock to:</p>
+          <p id="quiz-target-text" class="font-display font-bold text-xl sm:text-2xl text-slate-800 mt-0.5">
+            Quarter past three
+          </p>
+        </div>
+
+        <!-- Quiz Action Row & Feedback -->
+        <div class="flex items-center justify-center gap-2 pt-0.5">
+          <button
+            id="btn-quiz-check"
+            type="button"
+            class="flex-1 py-2 px-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-display font-semibold text-sm sm:text-base shadow-sm active:scale-95 transition"
+            data-i18n="checkAnswer"
+          >
+            Check Answer ✓
+          </button>
+          <button
+            id="btn-quiz-next"
+            type="button"
+            class="hidden flex-1 py-2 px-3 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-display font-semibold text-sm sm:text-base shadow-sm active:scale-95 transition"
+            data-i18n="nextTime"
+          >
+            Next Time →
+          </button>
+          <button
+            id="btn-quiz-hint"
+            type="button"
+            class="py-2 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-xs active:scale-95 transition flex items-center gap-1"
+          >
+            <span>💡</span><span data-i18n="hintBtn">Hint</span>
+          </button>
+          <button
+            id="btn-quiz-skip"
+            type="button"
+            title="Skip to a new question"
+            class="py-2 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs active:scale-95 transition"
+            data-i18n="skip"
+          >
+            Skip
+          </button>
+        </div>
+
+        <div id="quiz-feedback" class="hidden text-center text-sm font-bold rounded-xl px-3 py-1.5"></div>
+      </div>
+
+      <!-- SVG Analog Clock Container -->
+      <div class="relative w-full max-w-[360px] sm:max-w-[420px] lg:max-w-[440px] aspect-square flex items-center justify-center">
+        <!-- Confetti Burst Container -->
+        <div id="confetti-layer" class="absolute inset-0 pointer-events-none overflow-visible z-20"></div>
+
+        <!-- Crisp Interactive SVG Clock -->
+        <svg
+          id="clock-svg"
+          viewBox="0 0 420 420"
+          class="w-full h-full drop-shadow-xl select-none touch-none"
+          role="application"
+          aria-label="Interactive analog clock. Drag the hour or minute hand to change the time."
+        >
+          <defs>
+            <!-- Soft Bezel Gradient -->
+            <linearGradient id="bezelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" />
+              <stop offset="100%" stop-color="#E2E8F0" />
+            </linearGradient>
+
+            <!-- Clock Face Subtle Radial Depth -->
+            <radialGradient id="faceGrad" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#FFFFFF" />
+              <stop offset="100%" stop-color="#F8FAFC" />
+            </radialGradient>
+
+            <!-- Hand Drop Shadow -->
+            <filter id="handShadow" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.18" />
+            </filter>
+          </defs>
+
+          <!-- Outer Decorative Frame -->
+          <circle cx="210" cy="210" r="204" fill="url(#bezelGrad)" stroke="#CBD5E1" stroke-width="2.5" />
+          <circle cx="210" cy="210" r="194" fill="url(#faceGrad)" stroke="#E2E8F0" stroke-width="2" />
+
+          <!-- LAYER 1: Language-Aware Shaded Zones (Toggleable) -->
+          <g id="layer-zones" class="svg-layer" opacity="1">
+
+            <!-- 1A. Two-Half Layout for English (EN) & Turkish (TR) -->
+            <g id="zones-two-half">
+              <!-- Right Semicircle: PAST / GEÇE (0 to 30 min) -->
+              <path id="zone-half-past" class="zone-wedge" d="M 210 210 L 210 46 A 164 164 0 0 1 210 374 Z" fill="#BAE6FD" opacity="0.48" />
+              <!-- Left Semicircle: TO / KALA (30 to 60 min) -->
+              <path id="zone-half-to" class="zone-wedge" d="M 210 210 L 210 374 A 164 164 0 0 1 210 46 Z" fill="#FDE68A" opacity="0.48" />
+              <!-- Vertical 12–6 Divider -->
+              <line x1="210" y1="46" x2="210" y2="374" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55" />
+              <!-- Friendly Zone Labels -->
+              <text id="zone-label-past" class="zone-text" x="276" y="215" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="16" fill="#0284C7" opacity="0.6" letter-spacing="2">
+                PAST
+              </text>
+              <text id="zone-label-to" class="zone-text" x="144" y="215" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="16" fill="#D97706" opacity="0.6" letter-spacing="2">
+                TO
+              </text>
+            </g>
+
+            <!-- 1B. Four-Quadrant "School Method" Layout for Dutch (NL) -->
+            <g id="zones-nl-quadrants" class="hidden">
+              <!-- Q1: 12 to 3 -> OVER (soft mint/blue) -->
+              <path id="nl-q1" class="zone-wedge" d="M 210 210 L 210 46 A 164 164 0 0 1 374 210 Z" fill="#BAE6FD" opacity="0.48" />
+              <!-- Q2: 3 to 6 -> VOOR HALF (soft amber/orange) -->
+              <path id="nl-q2" class="zone-wedge" d="M 210 210 L 374 210 A 164 164 0 0 1 210 374 Z" fill="#FDE68A" opacity="0.48" />
+              <!-- Q3: 6 to 9 -> OVER HALF (soft mint/blue) -->
+              <path id="nl-q3" class="zone-wedge" d="M 210 210 L 210 374 A 164 164 0 0 1 46 210 Z" fill="#BAE6FD" opacity="0.48" />
+              <!-- Q4: 9 to 12 -> VOOR (soft amber/orange) -->
+              <path id="nl-q4" class="zone-wedge" d="M 210 210 L 46 210 A 164 164 0 0 1 210 46 Z" fill="#FDE68A" opacity="0.48" />
+
+              <!-- Cross Dividers (12–6 and 9–3) -->
+              <line x1="210" y1="46" x2="210" y2="374" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55" />
+              <line x1="46" y1="210" x2="374" y2="210" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55" />
+
+              <!-- Dutch Quadrant Labels -->
+              <text id="nl-label-q1" class="zone-text" x="266" y="162" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="13" fill="#0284C7" opacity="0.65" letter-spacing="1.2">
+                OVER
+              </text>
+              <text id="nl-label-q2" class="zone-text" x="266" y="255" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="12" fill="#D97706" opacity="0.65" letter-spacing="1">
+                <tspan x="266" dy="0">VOOR</tspan>
+                <tspan x="266" dy="14">HALF</tspan>
+              </text>
+              <text id="nl-label-q3" class="zone-text" x="154" y="255" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="12" fill="#0284C7" opacity="0.65" letter-spacing="1">
+                <tspan x="154" dy="0">OVER</tspan>
+                <tspan x="154" dy="14">HALF</tspan>
+              </text>
+              <text id="nl-label-q4" class="zone-text" x="154" y="162" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="13" fill="#D97706" opacity="0.65" letter-spacing="1.2">
+                VOOR
+              </text>
+
+              <!-- Dutch Anchor Pill: UUR (near 12) -->
+              <g id="nl-anchor-uur">
+                <rect id="nl-anchor-uur-bg" class="anchor-pill-bg" x="188" y="99" width="44" height="18" rx="9" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" opacity="0.92" />
+                <text id="nl-anchor-uur-text" class="anchor-pill-text" x="210" y="108.5" text-anchor="middle" dominant-baseline="central" font-family="Fredoka, sans-serif" font-weight="700" font-size="10" fill="#475569" letter-spacing="0.8">
+                  UUR
+                </text>
+              </g>
+
+              <!-- Dutch Anchor Pill: HALF (near 6) -->
+              <g id="nl-anchor-half">
+                <rect id="nl-anchor-half-bg" class="anchor-pill-bg" x="186" y="303" width="48" height="18" rx="9" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" opacity="0.92" />
+                <text id="nl-anchor-half-text" class="anchor-pill-text" x="210" y="312.5" text-anchor="middle" dominant-baseline="central" font-family="Fredoka, sans-serif" font-weight="700" font-size="10" fill="#475569" letter-spacing="0.8">
+                  HALF
+                </text>
+              </g>
+            </g>
+          </g>
+
+          <!-- LAYER 2: 60 Minute Tick Marks (Generated via JS) -->
+          <g id="layer-ticks"></g>
+
+          <!-- LAYER 3: Outer 5-Minute Labels 00–55 (Toggleable, Generated via JS) -->
+          <g id="layer-minute-numbers" class="svg-layer" opacity="1"></g>
+
+          <!-- LAYER 4: Large 1–12 Hour Numbers (Generated via JS) -->
+          <g id="layer-hour-numbers"></g>
+
+          <!-- LAYER 5: MINUTE HAND (Longer, Bright Blue) -->
+          <!-- Placed below Hour Hand so the shorter Hour Hand is always grabbable even when aligned -->
+          <g id="minute-hand-group" class="clock-hand-group" transform="rotate(0 210 210)">
+            <!-- Active Drag Halo -->
+            <line
+              class="hand-glow"
+              x1="210" y1="210" x2="210" y2="66"
+              stroke="#3B82F6" stroke-width="24" stroke-linecap="round"
+            />
+            <!-- Visible Minute Hand -->
+            <g class="hand-visual" filter="url(#handShadow)">
+              <!-- Tail counterweight -->
+              <line x1="210" y1="230" x2="210" y2="210" stroke="#1D4ED8" stroke-width="8" stroke-linecap="round" />
+              <!-- Main shaft -->
+              <line x1="210" y1="210" x2="210" y2="70" stroke="#2563EB" stroke-width="9" stroke-linecap="round" />
+              <!-- Rounded tip accent -->
+              <circle cx="210" cy="68" r="5" fill="#2563EB" />
+              <!-- Bright highlight stripe -->
+              <line x1="210" y1="202" x2="210" y2="74" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+            <!-- Generous Invisible Touch/Mouse Hit Targets -->
+            <line x1="210" y1="225" x2="210" y2="56" stroke="transparent" stroke-width="34" stroke-linecap="round" />
+            <circle cx="210" cy="68" r="24" fill="transparent" />
+          </g>
+
+          <!-- LAYER 6: HOUR HAND (Shorter, Thicker, Warm Coral/Red) -->
+          <g id="hour-hand-group" class="clock-hand-group" transform="rotate(0 210 210)">
+            <!-- Active Drag Halo -->
+            <line
+              class="hand-glow"
+              x1="210" y1="210" x2="210" y2="118"
+              stroke="#F43F5E" stroke-width="28" stroke-linecap="round"
+            />
+            <!-- Visible Hour Hand -->
+            <g class="hand-visual" filter="url(#handShadow)">
+              <!-- Tail counterweight -->
+              <line x1="210" y1="226" x2="210" y2="210" stroke="#BE123C" stroke-width="11" stroke-linecap="round" />
+              <!-- Main shaft -->
+              <line x1="210" y1="210" x2="210" y2="120" stroke="#F43F5E" stroke-width="13" stroke-linecap="round" />
+              <!-- Rounded tip accent -->
+              <circle cx="210" cy="118" r="7" fill="#F43F5E" />
+              <!-- Warm highlight stripe -->
+              <line x1="210" y1="202" x2="210" y2="124" stroke="#FDA4AF" stroke-width="3" stroke-linecap="round" />
+            </g>
+            <!-- Generous Invisible Touch/Mouse Hit Targets -->
+            <line x1="210" y1="220" x2="210" y2="108" stroke="transparent" stroke-width="36" stroke-linecap="round" />
+            <circle cx="210" cy="118" r="24" fill="transparent" />
+          </g>
+
+          <!-- Center Pivot Cap -->
+          <circle cx="210" cy="210" r="13" fill="#1E293B" />
+          <circle cx="210" cy="210" r="6" fill="#FFFFFF" />
+        </svg>
+      </div>
+
+      <!-- Readouts Row: Digital Clock + Time in Words + Read Aloud -->
+      <div class="w-full max-w-lg flex flex-wrap items-center justify-center gap-2.5">
+        <!-- Digital Time Display Card -->
+        <div
+          id="digital-card"
+          class="bg-white rounded-2xl px-4 py-2 shadow-sm border border-slate-200/90 flex items-center gap-2 transition-all"
+        >
+          <div class="font-display font-bold text-2xl sm:text-3xl tracking-wide flex items-baseline">
+            <span id="digital-hour" class="text-rose-500">10</span>
+            <span class="text-slate-400 mx-0.5">:</span>
+            <span id="digital-minute" class="text-blue-600">10</span>
+          </div>
+          <button
+            id="btn-ampm"
+            type="button"
+            title="Tap to switch AM / PM"
+            class="hidden px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs transition active:scale-95"
+          >
+            AM
+          </button>
+        </div>
+
+        <!-- Friendly Time in Words Card -->
+        <div
+          id="words-card"
+          class="flex-1 min-w-[170px] bg-white rounded-2xl px-4 py-2.5 shadow-sm border border-slate-200/90 text-center transition-all"
+        >
+          <p id="words-text" class="font-display font-semibold text-base sm:text-lg text-slate-700 leading-tight">
+            Ten past ten
+          </p>
+        </div>
+
+        <!-- Read Clock Time Out Loud Button -->
+        <button
+          id="btn-speak"
+          type="button"
+          class="shrink-0 py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5"
+          aria-label="Read clock time aloud"
+        >
+          <span id="speak-icon" class="text-lg leading-none">🗣️</span>
+          <span data-i18n="readAloud">Read Aloud</span>
+        </button>
+      </div>
+
+      <!-- Subtle Speech Status Notice (shown only if browser/sandbox blocks audio) -->
+      <p id="speak-status" class="hidden text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1 text-center"></p>
+    </section>
+
+    <!-- RIGHT COLUMN: Teaching Aids, Quick Controls & Color Legend -->
+    <aside class="lg:col-span-5 flex flex-col gap-3 w-full max-w-md mx-auto lg:max-w-none">
+
+      <!-- Card 1: Quick Time Controls -->
+      <div class="bg-white/90 backdrop-blur rounded-3xl p-3.5 sm:p-4 shadow-sm border border-slate-200/80 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display font-bold text-sm uppercase tracking-wider text-slate-500" data-i18n="quickControls">
+            Quick Controls
+          </h2>
+          <!-- Snap to 5 min vs 1 min Segmented Toggle -->
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500" data-i18n="snapLabel">Snap:</span>
+            <div class="bg-slate-100 p-0.5 rounded-xl flex items-center border border-slate-200/80 text-xs font-bold">
+              <button id="snap-5" type="button" data-i18n="snap5" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white shadow-sm transition">
+                5 min
+              </button>
+              <button id="snap-1" type="button" data-i18n="snap1" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-800 transition">
+                1 min
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step Buttons (-5m, +5m, +15m) -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            data-step="-5"
+            data-i18n="stepMinus5"
+            class="step-btn py-2 px-3 rounded-2xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 font-display font-bold text-sm border border-slate-200/70 active:scale-95 transition"
+          >
+            − 5 min
+          </button>
+          <button
+            type="button"
+            data-step="5"
+            data-i18n="stepPlus5"
+            class="step-btn py-2 px-3 rounded-2xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 font-display font-bold text-sm border border-slate-200/70 active:scale-95 transition"
+          >
+            + 5 min
+          </button>
+          <button
+            type="button"
+            data-step="15"
+            data-i18n="stepPlus15"
+            class="step-btn py-2 px-3 rounded-2xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 font-display font-bold text-sm border border-slate-200/70 active:scale-95 transition"
+          >
+            + 15 min
+          </button>
+        </div>
+
+        <!-- Random Time & Current Time Buttons -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="btn-random"
+            type="button"
+            class="py-2 px-3 rounded-2xl bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-600 hover:to-purple-600 text-white font-display font-semibold text-sm shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5"
+          >
+            <span>🎲</span> <span data-i18n="randomTime">Random Time</span>
+          </button>
+          <button
+            id="btn-now"
+            type="button"
+            class="py-2 px-3 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 hover:from-sky-600 hover:to-blue-600 text-white font-display font-semibold text-sm shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5"
+          >
+            <span>⏱️</span> <span data-i18n="currentTime">Current Time</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 2: Visual Teaching Aids (Compact Pill Switches) -->
+      <div class="bg-white/90 backdrop-blur rounded-3xl p-3.5 sm:p-4 shadow-sm border border-slate-200/80 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between mb-0.5">
+          <h2 class="font-display font-bold text-sm uppercase tracking-wider text-slate-500" data-i18n="teachingAids">
+            Teaching Aids
+          </h2>
+          <!-- 12h / 24h Format Switch -->
+          <div class="bg-slate-100 p-0.5 rounded-xl flex items-center border border-slate-200/80 text-xs font-bold">
+            <button id="fmt-12" type="button" data-i18n="fmt12" class="px-2.5 py-0.5 rounded-lg text-slate-500 hover:text-slate-700 transition">
+              12h
+            </button>
+            <button id="fmt-24" type="button" data-i18n="fmt24" class="px-2.5 py-0.5 rounded-lg bg-white text-slate-800 shadow-sm transition">
+              24h
+            </button>
+          </div>
+        </div>
+
+        <!-- Toggle Row: Minute Numbers -->
+        <button
+          type="button"
+          id="toggle-minute-nums"
+          class="aid-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-2xl hover:bg-slate-50 transition text-left"
+          aria-pressed="true"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-xl bg-blue-100 text-blue-600 font-display font-bold text-xs flex items-center justify-center">05</span>
+            <div>
+              <p class="text-sm font-bold text-slate-700 leading-tight" data-i18n="aidMinutesTitle">Minute Numbers</p>
+              <p class="text-[11px] text-slate-400 font-semibold" data-i18n="aidMinutesDesc">Outer 00–55 blue labels</p>
+            </div>
+          </div>
+          <div class="toggle-track w-11 h-6 rounded-full bg-blue-500 p-0.5 flex items-center shrink-0">
+            <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow-sm translate-x-5"></div>
+          </div>
+        </button>
+
+        <!-- Toggle Row: Shaded Zones -->
+        <button
+          type="button"
+          id="toggle-zones"
+          class="aid-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-2xl hover:bg-slate-50 transition text-left"
+          aria-pressed="true"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-xl bg-amber-100 text-amber-600 font-display font-bold text-xs flex items-center justify-center">◐</span>
+            <div>
+              <p class="text-sm font-bold text-slate-700 leading-tight" data-i18n="aidZonesTitle">Shaded Zones</p>
+              <p class="text-[11px] text-slate-400 font-semibold" data-i18n="aidZonesDesc">Past / To clock sections</p>
+            </div>
+          </div>
+          <div class="toggle-track w-11 h-6 rounded-full bg-blue-500 p-0.5 flex items-center shrink-0">
+            <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow-sm translate-x-5"></div>
+          </div>
+        </button>
+
+        <!-- Toggle Row: Highlight Active Zone (Practice Mode) -->
+        <button
+          type="button"
+          id="toggle-active-zone"
+          class="aid-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-2xl hover:bg-slate-50 transition text-left"
+          aria-pressed="true"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-xl bg-sky-100 text-sky-600 font-display font-bold text-xs flex items-center justify-center">✨</span>
+            <div>
+              <p class="text-sm font-bold text-slate-700 leading-tight" data-i18n="aidActiveZoneTitle">Highlight Active Zone</p>
+              <p class="text-[11px] text-slate-400 font-semibold" data-i18n="aidActiveZoneDesc">Brightens active section in Practice</p>
+            </div>
+          </div>
+          <div class="toggle-track w-11 h-6 rounded-full bg-blue-500 p-0.5 flex items-center shrink-0">
+            <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow-sm translate-x-5"></div>
+          </div>
+        </button>
+
+        <!-- Toggle Row: Digital Time -->
+        <button
+          type="button"
+          id="toggle-digital"
+          class="aid-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-2xl hover:bg-slate-50 transition text-left"
+          aria-pressed="true"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 font-display font-bold text-xs flex items-center justify-center">12:00</span>
+            <div>
+              <p class="text-sm font-bold text-slate-700 leading-tight" data-i18n="aidDigitalTitle">Digital Time</p>
+              <p class="text-[11px] text-slate-400 font-semibold" data-i18n="aidDigitalDesc">Hide to test reading skills</p>
+            </div>
+          </div>
+          <div class="toggle-track w-11 h-6 rounded-full bg-blue-500 p-0.5 flex items-center shrink-0">
+            <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow-sm translate-x-5"></div>
+          </div>
+        </button>
+
+        <!-- Toggle Row: Time in Words -->
+        <button
+          type="button"
+          id="toggle-words"
+          class="aid-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-2xl hover:bg-slate-50 transition text-left"
+          aria-pressed="true"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-600 font-display font-bold text-xs flex items-center justify-center">Abc</span>
+            <div>
+              <p class="text-sm font-bold text-slate-700 leading-tight" data-i18n="aidWordsTitle">Time in Words</p>
+              <p class="text-[11px] text-slate-400 font-semibold" data-i18n="aidWordsDesc">"Quarter past", "Half past"</p>
+            </div>
+          </div>
+          <div class="toggle-track w-11 h-6 rounded-full bg-blue-500 p-0.5 flex items-center shrink-0">
+            <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow-sm translate-x-5"></div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Compact Color Key Legend -->
+      <div class="flex items-center justify-center gap-4 px-3 py-2 rounded-2xl bg-white/70 border border-slate-200/70 text-xs font-bold text-slate-600">
+        <div class="flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-full bg-rose-500 inline-block shadow-xs"></span>
+          <span><span data-i18n="legendShort">Short</span> = <strong class="text-rose-600" data-i18n="legendHour">Hour</strong></span>
+        </div>
+        <div class="w-px h-4 bg-slate-300"></div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-full bg-blue-600 inline-block shadow-xs"></span>
+          <span><span data-i18n="legendLong">Long</span> = <strong class="text-blue-600" data-i18n="legendMinute">Minute</strong></span>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- iOS Safari Add-to-Home-Screen Instructions Modal -->
+  <div
+    id="ios-install-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ios-install-title"
+  >
+    <div class="bg-white rounded-3xl p-5 max-w-sm w-full shadow-xl border border-slate-200/90 animate-pop text-center">
+      <div class="text-2xl mb-2" aria-hidden="true">📲</div>
+      <h2 id="ios-install-title" class="font-display font-bold text-lg text-slate-800" data-i18n="iosInstallTitle">
+        Zet op beginscherm
+      </h2>
+      <p class="text-sm text-slate-600 mt-1 mb-3" data-i18n="iosInstallDesc">
+        Tik in Safari op de Deel-knop (⎋) en kies ‘Zet op beginscherm’ om TickTock als app te gebruiken, ook offline.
+      </p>
+      <button
+        id="btn-ios-install-close"
+        type="button"
+        class="w-full py-2 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-400 hover:from-rose-600 hover:to-orange-500 text-white font-display font-semibold text-sm shadow-sm active:scale-95 transition"
+        data-i18n="iosInstallClose"
+      >
+        Begrepen
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * TickTock Interactive Teaching Clock
+     * ------------------------------------------------------------
+     * Mathematically geared analog clock with smooth pointer-event
+     * dragging, EN/NL/TR translations, Dutch 4-quadrant school-method
+     * zones with dynamic Practice-mode highlighting, Web Speech API
+     * readout, subtle Web Audio feedback, and a multi-level Quiz Mode.
+     */
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. APPLICATION STATE
+      // ============================================================
+      const MINUTES_PER_DAY = 1440; // 24 hours * 60 minutes
+
+      const state = {
+        // Active UI & clock-reading language (defaults to Dutch 'nl')
+        lang: 'nl',
+
+        // Continuous minutes [0, 1440) used during smooth dragging
+        rawMinutes: 10 * 60 + 10, // Default 10:10 AM (classic friendly clock smile)
+        // Snapped integer minutes [0, 1440) displayed on the clock
+        displayMinutes: 10 * 60 + 10,
+
+        // Preferences & Teaching Aids
+        snapTo5: true,
+        showMinuteNumbers: true,
+        showZones: true,
+        highlightActiveZone: true, // Dynamic active zone highlight (Practice Mode only)
+        showDigital: true,
+        showWords: true,
+        is24Hour: true,
+        soundEnabled: true,
+
+        // Saved visibility state when toggling into/out of Quiz Mode
+        savedShowDigital: true,
+        savedShowWords: true,
+
+        // Quiz Mode state
+        quizMode: false,
+        quizDifficulty: 'easy', // 'easy' | 'medium' | 'hard'
+        quizTargetMinutes: 0,   // [0, 720)
+        quizPromptIsWords: true,
+        quizStreak: 0,
+        quizAnsweredCorrectly: false,
+
+        // Active drag state
+        draggingHand: null,     // 'hour' | 'minute' | null
+        dragAngleOffset: 0,     // Keeps hand from jumping on initial grab
+        lastHandAngle: 0,       // Tracks previous angle for wrap-around delta
+      };
+
+      // ============================================================
+      // 1B. MULTILINGUAL DICTIONARY (EN / NL / TR)
+      // ============================================================
+      const TRANSLATIONS = {
+        nl: {
+          label: 'Nederlands (NL)',
+          speechLang: 'nl-NL',
+          brandSuffix: 'Klok',
+          subtitle: 'Sleep de rode uurwijzer of blauwe minutenwijzer!',
+          sound: 'Geluid',
+          modePractice: 'Oefenen',
+          modeQuiz: 'Quiz',
+          challenge: 'Opdracht',
+          diffEasy: 'Makkelijk',
+          diffMedium: 'Middel',
+          diffHard: 'Moeilijk',
+          setClockTo: 'Zet de klok op:',
+          checkAnswer: 'Controleer ✓',
+          nextTime: 'Volgende tijd →',
+          hintBtn: 'Tip',
+          skip: 'Overslaan',
+          zonePast: 'OVER',
+          zoneTo: 'VOOR',
+          quickControls: 'Snelle knoppen',
+          snapLabel: 'Stap:',
+          snap5: '5 min',
+          snap1: '1 min',
+          stepMinus5: '− 5 min',
+          stepPlus5: '+ 5 min',
+          stepPlus15: '+ 15 min',
+          randomTime: 'Willekeurige tijd',
+          currentTime: 'Tijd van nu',
+          teachingAids: 'Hulpmiddelen',
+          fmt12: '12u',
+          fmt24: '24u',
+          aidMinutesTitle: 'Minutencijfers',
+          aidMinutesDesc: 'Blauwe 00–55 buitenring',
+          aidZonesTitle: 'Gekleurde zones',
+          aidZonesDesc: '4 vakken: over / voor half',
+          aidActiveZoneTitle: 'Actieve zone markeren',
+          aidActiveZoneDesc: 'Licht het actieve vak op bij Oefenen',
+          aidDigitalTitle: 'Digitale tijd',
+          aidDigitalDesc: 'Verberg om te testen',
+          aidWordsTitle: 'Tijd in woorden',
+          aidWordsDesc: '"Kwart over", "Half vier"',
+          legendShort: 'Kort',
+          legendHour: 'Uur',
+          legendLong: 'Lang',
+          legendMinute: 'Minuut',
+          praises: [
+            '🎉 Supergoed gedaan! Helemaal juist!',
+            '🌟 Knap hoor! Je kunt al goed klokkijken!',
+            '🏆 Fantastisch! Precies de goede tijd!',
+            '🥳 Geweldig! Dat klopt helemaal!'
+          ],
+          hintDefault: 'Bijna! Probeer de wijzers nog een beetje te draaien.',
+          hintHour: 'De blauwe minutenwijzer staat goed! Kijk naar de rode uurwijzer.',
+          hintMinute: 'De rode uurwijzer is dichtbij! Kijk naar de blauwe minutenwijzer.',
+          readAloud: 'Lees voor',
+          speechUnavailable: 'Voorlezen wordt niet ondersteund of is geblokkeerd in deze browser.',
+          installApp: 'Installeer app',
+          iosInstallTitle: 'Zet op beginscherm',
+          iosInstallDesc: 'Tik in Safari op de Deel-knop en kies ‘Zet op beginscherm’ om TickTock als app te gebruiken, ook offline.',
+          firefoxInstallDesc: 'Tik in Firefox op het menu (⋮) en kies ‘App toevoegen aan startscherm’ (of ‘Installeren’) om TickTock als app te gebruiken, ook offline.',
+          iosInstallClose: 'Begrepen'
+        },
+        en: {
+          label: 'English (EN)',
+          speechLang: 'en-US',
+          brandSuffix: 'Clock',
+          subtitle: 'Drag the red hour hand or blue minute hand!',
+          sound: 'Sound',
+          modePractice: 'Practice',
+          modeQuiz: 'Quiz',
+          challenge: 'Challenge',
+          diffEasy: 'Easy',
+          diffMedium: 'Med',
+          diffHard: 'Hard',
+          setClockTo: 'Set the clock to:',
+          checkAnswer: 'Check Answer ✓',
+          nextTime: 'Next Time →',
+          hintBtn: 'Hint',
+          skip: 'Skip',
+          zonePast: 'PAST',
+          zoneTo: 'TO',
+          quickControls: 'Quick Controls',
+          snapLabel: 'Snap:',
+          snap5: '5 min',
+          snap1: '1 min',
+          stepMinus5: '− 5 min',
+          stepPlus5: '+ 5 min',
+          stepPlus15: '+ 15 min',
+          randomTime: 'Random Time',
+          currentTime: 'Current Time',
+          teachingAids: 'Teaching Aids',
+          fmt12: '12h',
+          fmt24: '24h',
+          aidMinutesTitle: 'Minute Numbers',
+          aidMinutesDesc: 'Outer 00–55 blue labels',
+          aidZonesTitle: 'Shaded Zones',
+          aidZonesDesc: 'Past / To clock sections',
+          aidActiveZoneTitle: 'Highlight Active Zone',
+          aidActiveZoneDesc: 'Brightens active section in Practice',
+          aidDigitalTitle: 'Digital Time',
+          aidDigitalDesc: 'Hide to test reading skills',
+          aidWordsTitle: 'Time in Words',
+          aidWordsDesc: '"Quarter past", "Half past"',
+          legendShort: 'Short',
+          legendHour: 'Hour',
+          legendLong: 'Long',
+          legendMinute: 'Minute',
+          praises: [
+            '🎉 Awesome job! You nailed it!',
+            '🌟 Spot on! Great clock reading!',
+            '🏆 Fantastic! You got the exact time!',
+            '🥳 Way to go! That is 100% right!'
+          ],
+          hintDefault: 'Almost! Try moving the hands a little more.',
+          hintHour: 'Blue minute hand is right! Check the red hour hand.',
+          hintMinute: 'Red hour hand is close! Check the blue minute hand.',
+          readAloud: 'Read Aloud',
+          speechUnavailable: 'Voice readout is unavailable or blocked in this browser preview.',
+          installApp: 'Install App',
+          iosInstallTitle: 'Add to Home Screen',
+          iosInstallDesc: 'In Safari, tap the Share button and choose “Add to Home Screen” to install TickTock and use it offline.',
+          firefoxInstallDesc: 'In Firefox, tap the menu button (⋮) and choose “Add app to Home screen” (or “Install”) to install TickTock and use it offline.',
+          iosInstallClose: 'Got it'
+        },
+        tr: {
+          label: 'Türkçe (TR)',
+          speechLang: 'tr-TR',
+          brandSuffix: 'Saat',
+          subtitle: 'Kırmızı akrebi veya mavi yelkovanı sürükle!',
+          sound: 'Ses',
+          modePractice: 'Alıştırma',
+          modeQuiz: 'Test',
+          challenge: 'Görev',
+          diffEasy: 'Kolay',
+          diffMedium: 'Orta',
+          diffHard: 'Zor',
+          setClockTo: 'Saati şuna ayarla:',
+          checkAnswer: 'Kontrol Et ✓',
+          nextTime: 'Sonraki Saat →',
+          hintBtn: 'İpucu',
+          skip: 'Geç',
+          zonePast: 'GEÇE',
+          zoneTo: 'KALA',
+          quickControls: 'Hızlı Kontroller',
+          snapLabel: 'Adım:',
+          snap5: '5 dk',
+          snap1: '1 dk',
+          stepMinus5: '− 5 dk',
+          stepPlus5: '+ 5 dk',
+          stepPlus15: '+ 15 dk',
+          randomTime: 'Rastgele Saat',
+          currentTime: 'Şu Anki Saat',
+          teachingAids: 'Öğrenme Yardımcıları',
+          fmt12: '12s',
+          fmt24: '24s',
+          aidMinutesTitle: 'Dakika Sayıları',
+          aidMinutesDesc: 'Dış 00–55 mavi rakamlar',
+          aidZonesTitle: 'Renkli Bölgeler',
+          aidZonesDesc: 'Geçe / Kala saat yarımları',
+          aidActiveZoneTitle: 'Aktif Bölgeyi Vurgula',
+          aidActiveZoneDesc: 'Alıştırmada aktif bölgeyi parlatır',
+          aidDigitalTitle: 'Dijital Saat',
+          aidDigitalDesc: 'Test etmek için gizle',
+          aidWordsTitle: 'Yazıyla Saat',
+          aidWordsDesc: '"Çeyrek geçiyor", "Buçuk"',
+          legendShort: 'Kısa',
+          legendHour: 'Akrep (Saat)',
+          legendLong: 'Uzun',
+          legendMinute: 'Yelkovan (Dk)',
+          praises: [
+            '🎉 Harika! Tam doğru bildin!',
+            '🌟 Süpersin! Saati çok iyi okuyorsun!',
+            '🏆 Muhteşem! Tam zamanı buldun!',
+            '🥳 Bravo! Yüzde yüz doğru!'
+          ],
+          hintDefault: 'Neredeyse oldu! Kolları biraz daha çevir.',
+          hintHour: 'Mavi yelkovan doğru! Kırmızı akrebi kontrol et.',
+          hintMinute: 'Kırmızı akrep yakın! Mavi yelkovanı kontrol et.',
+          readAloud: 'Sesli Oku',
+          speechUnavailable: 'Sesli okuma bu tarayıcı önizlemesinde desteklenmiyor veya engellendi.',
+          installApp: 'Uygulamayı Yükle',
+          iosInstallTitle: 'Ana Ekrana Ekle',
+          iosInstallDesc: 'Safari’de Paylaş düğmesine dokunup “Ana Ekrana Ekle” seçeneğini seçerek TickTock’u çevrimdışı çalışan bir uygulama olarak yükleyebilirsin.',
+          firefoxInstallDesc: 'Firefox’ta menü düğmesine (⋮) dokunup “Uygulamayı ana ekrana ekle” (veya “Yükle”) seçeneğini seçerek TickTock’u çevrimdışı çalışan bir uygulama olarak yükleyebilirsin.',
+          iosInstallClose: 'Anladım'
+        }
+      };
+
+      // ============================================================
+      // 2. DOM REFERENCES (All verified against markup)
+      // ============================================================
+      const btnInstall = document.getElementById('btn-install');
+      const langSelect = document.getElementById('lang-select');
+      const svg = document.getElementById('clock-svg');
+      const layerTicks = document.getElementById('layer-ticks');
+      const layerMinuteNumbers = document.getElementById('layer-minute-numbers');
+      const layerHourNumbers = document.getElementById('layer-hour-numbers');
+      const layerZones = document.getElementById('layer-zones');
+
+      // 2-Half Zone elements (EN / TR)
+      const zonesTwoHalf = document.getElementById('zones-two-half');
+      const zoneHalfPast = document.getElementById('zone-half-past');
+      const zoneHalfTo = document.getElementById('zone-half-to');
+      const zoneLabelPast = document.getElementById('zone-label-past');
+      const zoneLabelTo = document.getElementById('zone-label-to');
+
+      // 4-Quadrant Zone elements (NL)
+      const zonesNlQuadrants = document.getElementById('zones-nl-quadrants');
+      const nlQ1 = document.getElementById('nl-q1');
+      const nlQ2 = document.getElementById('nl-q2');
+      const nlQ3 = document.getElementById('nl-q3');
+      const nlQ4 = document.getElementById('nl-q4');
+      const nlLabelQ1 = document.getElementById('nl-label-q1');
+      const nlLabelQ2 = document.getElementById('nl-label-q2');
+      const nlLabelQ3 = document.getElementById('nl-label-q3');
+      const nlLabelQ4 = document.getElementById('nl-label-q4');
+      const nlAnchorUurBg = document.getElementById('nl-anchor-uur-bg');
+      const nlAnchorUurText = document.getElementById('nl-anchor-uur-text');
+      const nlAnchorHalfBg = document.getElementById('nl-anchor-half-bg');
+      const nlAnchorHalfText = document.getElementById('nl-anchor-half-text');
+
+      // Clock hands
+      const hourHandGroup = document.getElementById('hour-hand-group');
+      const minuteHandGroup = document.getElementById('minute-hand-group');
+
+      // Readouts & Read Aloud
+      const digitalCard = document.getElementById('digital-card');
+      const digitalHourEl = document.getElementById('digital-hour');
+      const digitalMinuteEl = document.getElementById('digital-minute');
+      const btnAmPm = document.getElementById('btn-ampm');
+
+      const wordsCard = document.getElementById('words-card');
+      const wordsTextEl = document.getElementById('words-text');
+      const btnSpeak = document.getElementById('btn-speak');
+      const speakIcon = document.getElementById('speak-icon');
+      const speakStatusEl = document.getElementById('speak-status');
+
+      // Controls & Teaching Aid toggles
+      const btnSnap5 = document.getElementById('snap-5');
+      const btnSnap1 = document.getElementById('snap-1');
+      const btnRandom = document.getElementById('btn-random');
+      const btnNow = document.getElementById('btn-now');
+      const btnFmt12 = document.getElementById('fmt-12');
+      const btnFmt24 = document.getElementById('fmt-24');
+
+      const toggleMinuteNums = document.getElementById('toggle-minute-nums');
+      const toggleZones = document.getElementById('toggle-zones');
+      const toggleActiveZone = document.getElementById('toggle-active-zone');
+      const toggleDigital = document.getElementById('toggle-digital');
+      const toggleWords = document.getElementById('toggle-words');
+
+      const btnSound = document.getElementById('btn-sound');
+      const soundIcon = document.getElementById('sound-icon');
+      const btnModePractice = document.getElementById('mode-practice');
+      const btnModeQuiz = document.getElementById('mode-quiz');
+
+      // Quiz elements
+      const quizBanner = document.getElementById('quiz-banner');
+      const quizTargetText = document.getElementById('quiz-target-text');
+      const quizStreakEl = document.getElementById('quiz-streak');
+      const quizFeedbackEl = document.getElementById('quiz-feedback');
+      const btnQuizCheck = document.getElementById('btn-quiz-check');
+      const btnQuizNext = document.getElementById('btn-quiz-next');
+      const btnQuizHint = document.getElementById('btn-quiz-hint');
+      const btnQuizSkip = document.getElementById('btn-quiz-skip');
+      const confettiLayer = document.getElementById('confetti-layer');
+
+      // ============================================================
+      // 3. SUBTLE WEB AUDIO SOUND EFFECTS
+      // ============================================================
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playTickSound(isQuarter = false) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(isQuarter ? 740 : 540, now);
+          osc.frequency.exponentialRampToValueAtTime(isQuarter ? 420 : 280, now + 0.035);
+
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.045);
+        } catch (err) {
+          // Ignore audio playback errors
+        }
+      }
+
+      function playSuccessChime() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+          notes.forEach((freq, idx) => {
+            const now = ctx.currentTime + idx * 0.09;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.28);
+          });
+        } catch (err) {
+          // Ignore audio playback errors
+        }
+      }
+
+      function playTryAgainSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.linearRampToValueAtTime(240, now + 0.16);
+
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.2);
+        } catch (err) {
+          // Ignore audio playback errors
+        }
+      }
+
+      // ============================================================
+      // 3B. SPEECH SYNTHESIS (READ INTERACTIVE CLOCK TIME ALOUD)
+      // ============================================================
+      let cachedVoices = [];
+      let activeUtterance = null; // Global ref prevents GC mid-speech
+      let speakTimer = null;
+      let speakResetTimer = null;
+      let statusHideTimer = null;
+
+      function loadSpeechVoices() {
+        if ('speechSynthesis' in window) {
+          cachedVoices = window.speechSynthesis.getVoices() || [];
+        }
+      }
+
+      if ('speechSynthesis' in window) {
+        loadSpeechVoices();
+        window.speechSynthesis.onvoiceschanged = loadSpeechVoices;
+      }
+
+      function showSpeakStatus(msg) {
+        if (!speakStatusEl) return;
+        clearTimeout(statusHideTimer);
+        speakStatusEl.textContent = msg;
+        speakStatusEl.classList.remove('hidden');
+        statusHideTimer = setTimeout(() => {
+          speakStatusEl.classList.add('hidden');
+        }, 4200);
+      }
+
+      function setSpeakingVisual(isSpeaking) {
+        clearTimeout(speakResetTimer);
+        if (isSpeaking) {
+          btnSpeak.classList.add('ring-4', 'ring-amber-300/70', 'scale-[1.03]');
+          speakIcon.textContent = '🔊';
+          // Safety reset if the browser never fires onend
+          speakResetTimer = setTimeout(() => setSpeakingVisual(false), 6000);
+        } else {
+          btnSpeak.classList.remove('ring-4', 'ring-amber-300/70', 'scale-[1.03]');
+          speakIcon.textContent = '🗣️';
+        }
+      }
+
+      function speakCurrentClockTime() {
+        const t = TRANSLATIONS[state.lang] || TRANSLATIONS.en;
+
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+          showSpeakStatus(t.speechUnavailable);
+          return;
+        }
+
+        try {
+          const synth = window.speechSynthesis;
+          clearTimeout(speakTimer);
+
+          // Always read the time currently displayed on the interactive clock
+          const spokenText = timeToWords(state.displayMinutes);
+          const targetLang = t.speechLang || 'nl-NL';
+          const langPrefix = state.lang.toLowerCase();
+
+          const triggerSpeak = () => {
+            if (synth.paused) {
+              synth.resume();
+            }
+
+            const utterance = new SpeechSynthesisUtterance(spokenText);
+            utterance.lang = targetLang;
+            utterance.volume = 1;
+            utterance.rate = 0.92; // Clear, child-friendly pace
+            utterance.pitch = 1.0;
+
+            const voices = synth.getVoices();
+            if (voices && voices.length) {
+              cachedVoices = voices;
+            }
+            const pool = cachedVoices;
+            const matchedVoice =
+              pool.find((v) => v.lang && v.lang.toLowerCase() === targetLang.toLowerCase() && v.localService) ||
+              pool.find((v) => v.lang && v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+              pool.find((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix + '-') && v.localService) ||
+              pool.find((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix + '-')) ||
+              pool.find((v) => v.lang && v.lang.toLowerCase() === langPrefix);
+
+            if (matchedVoice) {
+              utterance.voice = matchedVoice;
+              utterance.lang = matchedVoice.lang;
+            }
+
+            activeUtterance = utterance;
+
+            utterance.onstart = () => setSpeakingVisual(true);
+            utterance.onend = () => {
+              activeUtterance = null;
+              setSpeakingVisual(false);
+            };
+            utterance.onerror = (evt) => {
+              activeUtterance = null;
+              setSpeakingVisual(false);
+              if (evt && evt.error !== 'canceled' && evt.error !== 'interrupted') {
+                showSpeakStatus(t.speechUnavailable);
+              }
+            };
+
+            setSpeakingVisual(true);
+            synth.speak(utterance);
+          };
+
+          // Avoid Chrome/Safari bug where cancel() + synchronous speak() drops the utterance
+          if (synth.speaking || synth.pending) {
+            synth.cancel();
+            speakTimer = setTimeout(triggerSpeak, 60);
+          } else {
+            triggerSpeak();
+          }
+        } catch (err) {
+          setSpeakingVisual(false);
+          showSpeakStatus(t.speechUnavailable);
+        }
+      }
+
+      // ============================================================
+      // 4. BUILD SVG CLOCK DIAL (TICKS, MINUTE LABELS, HOUR NUMBERS)
+      // ============================================================
+      function buildClockDial() {
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+        const cx = 210;
+        const cy = 210;
+
+        layerTicks.innerHTML = '';
+        layerMinuteNumbers.innerHTML = '';
+        layerHourNumbers.innerHTML = '';
+
+        // 4A. Generate 60 Minute Tick Marks
+        for (let i = 0; i < 60; i++) {
+          const isFiveMin = i % 5 === 0;
+          const angleRad = ((i * 6) - 90) * (Math.PI / 180);
+          const rOuter = 164;
+          const rInner = isFiveMin ? 150 : 156;
+
+          const line = document.createElementNS(SVG_NS, 'line');
+          line.setAttribute('x1', (cx + rInner * Math.cos(angleRad)).toFixed(2));
+          line.setAttribute('y1', (cy + rInner * Math.sin(angleRad)).toFixed(2));
+          line.setAttribute('x2', (cx + rOuter * Math.cos(angleRad)).toFixed(2));
+          line.setAttribute('y2', (cy + rOuter * Math.sin(angleRad)).toFixed(2));
+          line.setAttribute('stroke', isFiveMin ? '#2563EB' : '#94A3B8');
+          line.setAttribute('stroke-width', isFiveMin ? '3.5' : '1.8');
+          line.setAttribute('stroke-linecap', 'round');
+          layerTicks.appendChild(line);
+        }
+
+        // 4B. Generate Outer 5-Minute Labels (00, 05, 10 ... 55)
+        for (let i = 0; i < 12; i++) {
+          const minuteVal = i * 5;
+          const label = String(minuteVal).padStart(2, '0');
+          const angleRad = ((i * 30) - 90) * (Math.PI / 180);
+          const r = 180;
+
+          const text = document.createElementNS(SVG_NS, 'text');
+          text.setAttribute('x', (cx + r * Math.cos(angleRad)).toFixed(2));
+          text.setAttribute('y', (cy + r * Math.sin(angleRad)).toFixed(2));
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('dominant-baseline', 'central');
+          text.setAttribute('font-family', 'Fredoka, Nunito, sans-serif');
+          text.setAttribute('font-weight', '600');
+          text.setAttribute('font-size', '14');
+          text.setAttribute('fill', '#2563EB');
+          text.textContent = label;
+          layerMinuteNumbers.appendChild(text);
+        }
+
+        // 4C. Generate Large 1–12 Hour Numbers (Warm Coral/Red)
+        for (let h = 1; h <= 12; h++) {
+          const angleRad = ((h * 30) - 90) * (Math.PI / 180);
+          const r = 128;
+
+          const text = document.createElementNS(SVG_NS, 'text');
+          text.setAttribute('x', (cx + r * Math.cos(angleRad)).toFixed(2));
+          text.setAttribute('y', (cy + r * Math.sin(angleRad)).toFixed(2));
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('dominant-baseline', 'central');
+          text.setAttribute('font-family', 'Fredoka, Nunito, sans-serif');
+          text.setAttribute('font-weight', '700');
+          text.setAttribute('font-size', '28');
+          text.setAttribute('fill', '#E11D48');
+          text.textContent = String(h);
+          layerHourNumbers.appendChild(text);
+        }
+      }
+
+      // ============================================================
+      // 5. TIME MATH & MULTILINGUAL PHRASING ENGINE (EN / NL / TR)
+      // ============================================================
+      function normalizeDayMinutes(mins) {
+        return ((mins % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+      }
+
+      function computeSnappedMinutes(rawMins) {
+        const step = state.snapTo5 ? 5 : 1;
+        const snapped = Math.round(rawMins / step) * step;
+        return normalizeDayMinutes(snapped);
+      }
+
+      /**
+       * English phrasing: "Three o'clock", "Quarter past three", "Half past three", "Twenty to four"
+       */
+      function timeToEnglishWords(totalMins) {
+        const hourWords = [
+          'twelve', 'one', 'two', 'three', 'four', 'five',
+          'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'
+        ];
+
+        const minuteWordsMap = {
+          1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five',
+          6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten',
+          11: 'eleven', 12: 'twelve', 13: 'thirteen', 14: 'fourteen', 15: 'fifteen',
+          16: 'sixteen', 17: 'seventeen', 18: 'eighteen', 19: 'nineteen', 20: 'twenty',
+          21: 'twenty-one', 22: 'twenty-two', 23: 'twenty-three', 24: 'twenty-four',
+          25: 'twenty-five', 26: 'twenty-six', 27: 'twenty-seven', 28: 'twenty-eight', 29: 'twenty-nine'
+        };
+
+        const m = Math.floor(totalMins) % 60;
+        const h12 = Math.floor(totalMins / 60) % 12;
+        const currentHourWord = hourWords[h12];
+        const nextHourWord = hourWords[(h12 + 1) % 12];
+
+        let phrase = '';
+
+        if (m === 0) {
+          phrase = `${currentHourWord} o'clock`;
+        } else if (m === 15) {
+          phrase = `quarter past ${currentHourWord}`;
+        } else if (m === 30) {
+          phrase = `half past ${currentHourWord}`;
+        } else if (m === 45) {
+          phrase = `quarter to ${nextHourWord}`;
+        } else if (m < 30) {
+          if (m === 1) {
+            phrase = `one minute past ${currentHourWord}`;
+          } else if (m % 5 === 0) {
+            phrase = `${minuteWordsMap[m]} past ${currentHourWord}`;
+          } else {
+            phrase = `${minuteWordsMap[m]} minutes past ${currentHourWord}`;
+          }
+        } else {
+          const rem = 60 - m;
+          if (rem === 1) {
+            phrase = `one minute to ${nextHourWord}`;
+          } else if (rem % 5 === 0) {
+            phrase = `${minuteWordsMap[rem]} to ${nextHourWord}`;
+          } else {
+            phrase = `${minuteWordsMap[rem]} minutes to ${nextHourWord}`;
+          }
+        }
+
+        return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+      }
+
+      /**
+       * Authentic Dutch phrasing:
+       * :00 -> "Drie uur"
+       * :01–:14 -> "Tien over drie"
+       * :15 -> "Kwart over drie"
+       * :16–:29 -> "Tien voor half vier"
+       * :30 -> "Half vier"
+       * :31–:44 -> "Vijf over half vier"
+       * :45 -> "Kwart voor vier"
+       * :46–:59 -> "Tien voor vier"
+       */
+      function timeToDutchWords(totalMins) {
+        const hourWords = [
+          'twaalf', 'één', 'twee', 'drie', 'vier', 'vijf',
+          'zes', 'zeven', 'acht', 'negen', 'tien', 'elf'
+        ];
+        const numWords = [
+          '', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven',
+          'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien'
+        ];
+
+        const m = Math.floor(totalMins) % 60;
+        const h12 = Math.floor(totalMins / 60) % 12;
+        const currH = hourWords[h12];
+        const nextH = hourWords[(h12 + 1) % 12];
+
+        let phrase = '';
+        if (m === 0) {
+          phrase = `${currH} uur`;
+        } else if (m === 15) {
+          phrase = `kwart over ${currH}`;
+        } else if (m === 30) {
+          phrase = `half ${nextH}`;
+        } else if (m === 45) {
+          phrase = `kwart voor ${nextH}`;
+        } else if (m < 15) {
+          phrase = `${numWords[m]} over ${currH}`;
+        } else if (m < 30) {
+          phrase = `${numWords[30 - m]} voor half ${nextH}`;
+        } else if (m < 45) {
+          phrase = `${numWords[m - 30]} over half ${nextH}`;
+        } else {
+          phrase = `${numWords[60 - m]} voor ${nextH}`;
+        }
+
+        return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+      }
+
+      /**
+       * Authentic Turkish phrasing with vowel harmony & consonant softening:
+       * :00 -> "Saat üç"
+       * :15 -> "Üçü çeyrek geçiyor"
+       * :30 -> "Üç buçuk"
+       * :45 -> "Dörde çeyrek var"
+       * :01–:29 -> "Üçü on geçiyor"
+       * :31–:59 -> "Dörde yirmi var"
+       */
+      function timeToTurkishWords(totalMins) {
+        const hourBase = [
+          'on iki', 'bir', 'iki', 'üç', 'dört', 'beş',
+          'altı', 'yedi', 'sekiz', 'dokuz', 'on', 'on bir'
+        ];
+        const hourAcc = [
+          'on ikiyi', 'biri', 'ikiyi', 'üçü', 'dördü', 'beşi',
+          'altıyı', 'yediyi', 'sekizi', 'dokuzu', 'onu', 'on biri'
+        ];
+        const hourDat = [
+          'on ikiye', 'bire', 'ikiye', 'üçe', 'dörde', 'beşe',
+          'altıya', 'yediye', 'sekize', 'dokuza', 'ona', 'on bire'
+        ];
+        const minWords = {
+          1: 'bir', 2: 'iki', 3: 'üç', 4: 'dört', 5: 'beş',
+          6: 'altı', 7: 'yedi', 8: 'sekiz', 9: 'dokuz', 10: 'on',
+          11: 'on bir', 12: 'on iki', 13: 'on üç', 14: 'on dört', 15: 'on beş',
+          16: 'on altı', 17: 'on yedi', 18: 'on sekiz', 19: 'on dokuz', 20: 'yirmi',
+          21: 'yirmi bir', 22: 'yirmi iki', 23: 'yirmi üç', 24: 'yirmi dört',
+          25: 'yirmi beş', 26: 'yirmi altı', 27: 'yirmi yedi', 28: 'yirmi sekiz', 29: 'yirmi dokuz'
+        };
+
+        const m = Math.floor(totalMins) % 60;
+        const h12 = Math.floor(totalMins / 60) % 12;
+        const nextH12 = (h12 + 1) % 12;
+
+        let phrase = '';
+        if (m === 0) {
+          phrase = `saat ${hourBase[h12]}`;
+        } else if (m === 15) {
+          phrase = `${hourAcc[h12]} çeyrek geçiyor`;
+        } else if (m === 30) {
+          phrase = `${hourBase[h12]} buçuk`;
+        } else if (m === 45) {
+          phrase = `${hourDat[nextH12]} çeyrek var`;
+        } else if (m < 30) {
+          phrase = `${hourAcc[h12]} ${minWords[m]} geçiyor`;
+        } else {
+          phrase = `${hourDat[nextH12]} ${minWords[60 - m]} var`;
+        }
+
+        return phrase.charAt(0).toLocaleUpperCase('tr-TR') + phrase.slice(1);
+      }
+
+      /** Dispatches time-in-words formatting based on active language */
+      function timeToWords(totalMins) {
+        if (state.lang === 'nl') return timeToDutchWords(totalMins);
+        if (state.lang === 'tr') return timeToTurkishWords(totalMins);
+        return timeToEnglishWords(totalMins);
+      }
+
+      // ============================================================
+      // 5B. LANGUAGE-AWARE ZONES & DYNAMIC ACTIVE ZONE HIGHLIGHTING
+      // ============================================================
+      function styleAnchorPill(bgEl, textEl, isHighlighted, activeBg, activeStroke) {
+        if (isHighlighted) {
+          bgEl.setAttribute('fill', activeBg);
+          bgEl.setAttribute('stroke', activeStroke);
+          bgEl.setAttribute('opacity', '1');
+          textEl.setAttribute('fill', '#FFFFFF');
+        } else {
+          bgEl.setAttribute('fill', '#FFFFFF');
+          bgEl.setAttribute('stroke', '#94A3B8');
+          bgEl.setAttribute('opacity', '0.88');
+          textEl.setAttribute('fill', '#475569');
+        }
+      }
+
+      /**
+       * Renders either the 4-quadrant Dutch layout or the 2-half EN/TR layout,
+       * and applies smooth active-zone highlighting in Practice Mode when enabled.
+       */
+      function updateZoneHighlights(minutesPart) {
+        const isDutch = state.lang === 'nl';
+        zonesNlQuadrants.classList.toggle('hidden', !isDutch);
+        zonesTwoHalf.classList.toggle('hidden', isDutch);
+
+        // Dynamic highlight is active ONLY when:
+        // 1) Zones are visible, 2) Highlight toggle is ON, 3) Practice Mode (never Quiz Mode)
+        const dynamicActive = state.showZones && state.highlightActiveZone && !state.quizMode;
+
+        if (isDutch) {
+          const wedges = [nlQ1, nlQ2, nlQ3, nlQ4];
+          const labels = [nlLabelQ1, nlLabelQ2, nlLabelQ3, nlLabelQ4];
+
+          if (!dynamicActive) {
+            // Neutral balanced appearance
+            wedges.forEach((w) => w.setAttribute('opacity', '0.48'));
+            labels.forEach((l) => l.setAttribute('opacity', '0.68'));
+            styleAnchorPill(nlAnchorUurBg, nlAnchorUurText, false);
+            styleAnchorPill(nlAnchorHalfBg, nlAnchorHalfText, false);
+            return;
+          }
+
+          // Determine active Dutch quadrant or anchor pill
+          let activeIdx = -1;
+          let highlightUur = false;
+          let highlightHalf = false;
+
+          if (minutesPart === 0) {
+            highlightUur = true;
+          } else if (minutesPart === 30) {
+            highlightHalf = true;
+          } else if (minutesPart >= 1 && minutesPart <= 15) {
+            activeIdx = 0; // OVER (12 to 3)
+          } else if (minutesPart >= 16 && minutesPart <= 29) {
+            activeIdx = 1; // VOOR HALF (3 to 6)
+          } else if (minutesPart >= 31 && minutesPart <= 44) {
+            activeIdx = 2; // OVER HALF (6 to 9)
+          } else if (minutesPart >= 45 && minutesPart <= 59) {
+            activeIdx = 3; // VOOR (9 to 12)
+          }
+
+          wedges.forEach((w, idx) => {
+            w.setAttribute('opacity', idx === activeIdx ? '0.88' : '0.24');
+          });
+          labels.forEach((l, idx) => {
+            l.setAttribute('opacity', idx === activeIdx ? '1' : '0.38');
+          });
+
+          styleAnchorPill(nlAnchorUurBg, nlAnchorUurText, highlightUur, '#2563EB', '#1D4ED8');
+          styleAnchorPill(nlAnchorHalfBg, nlAnchorHalfText, highlightHalf, '#D97706', '#B45309');
+        } else {
+          // English (EN) & Turkish (TR) 2-half layout
+          if (!dynamicActive || minutesPart === 0) {
+            const wedgeOp = dynamicActive ? '0.28' : '0.48';
+            const labelOp = dynamicActive ? '0.45' : '0.65';
+            zoneHalfPast.setAttribute('opacity', wedgeOp);
+            zoneHalfTo.setAttribute('opacity', wedgeOp);
+            zoneLabelPast.setAttribute('opacity', labelOp);
+            zoneLabelTo.setAttribute('opacity', labelOp);
+            return;
+          }
+
+          const isPast = minutesPart <= 30;
+          zoneHalfPast.setAttribute('opacity', isPast ? '0.88' : '0.24');
+          zoneHalfTo.setAttribute('opacity', isPast ? '0.24' : '0.88');
+          zoneLabelPast.setAttribute('opacity', isPast ? '1' : '0.38');
+          zoneLabelTo.setAttribute('opacity', isPast ? '0.38' : '1');
+        }
+      }
+
+      /** Populates the language combo box dynamically from TRANSLATIONS */
+      function populateLanguageSelect() {
+        if (!langSelect) return;
+        langSelect.innerHTML = '';
+        Object.keys(TRANSLATIONS).forEach((code) => {
+          const opt = document.createElement('option');
+          opt.value = code;
+          opt.textContent = TRANSLATIONS[code].label || code.toUpperCase();
+          langSelect.appendChild(opt);
+        });
+        langSelect.value = state.lang;
+      }
+
+      /** Applies all UI text translations, SVG zone labels, and active readouts */
+      function applyTranslations() {
+        const t = TRANSLATIONS[state.lang] || TRANSLATIONS.nl;
+        document.documentElement.lang = state.lang;
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (t[key]) {
+            el.textContent = t[key];
+          }
+        });
+
+        // Update SVG Past / To zone labels (for EN / TR)
+        zoneLabelPast.textContent = t.zonePast;
+        zoneLabelTo.textContent = t.zoneTo;
+
+        // Sync language combo box selection
+        if (langSelect && langSelect.value !== state.lang) {
+          langSelect.value = state.lang;
+        }
+
+        // Update quiz target prompt if currently in Quiz Mode
+        if (state.quizMode) {
+          renderQuizPrompt();
+        }
+
+        renderClock();
+      }
+
+      // ============================================================
+      // 6. CLOCK RENDERING & TIME SETTER
+      // ============================================================
+      function renderClock() {
+        const mins = normalizeDayMinutes(state.displayMinutes);
+        const minutesPart = mins % 60;
+        const hours24 = Math.floor(mins / 60) % 24;
+        const isPM = hours24 >= 12;
+        const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+
+        // Geared angles: minute hand = 6°/min, hour hand = 0.5°/min
+        const minuteAngle = minutesPart * 6;
+        const hourAngle = (mins % 720) * 0.5;
+
+        minuteHandGroup.setAttribute('transform', `rotate(${minuteAngle.toFixed(2)} 210 210)`);
+        hourHandGroup.setAttribute('transform', `rotate(${hourAngle.toFixed(2)} 210 210)`);
+
+        // Update shaded zones & active-zone highlight
+        updateZoneHighlights(minutesPart);
+
+        // Digital readout
+        if (state.is24Hour) {
+          digitalHourEl.textContent = String(hours24).padStart(2, '0');
+          btnAmPm.classList.add('hidden');
+        } else {
+          digitalHourEl.textContent = String(hours12);
+          btnAmPm.classList.remove('hidden');
+          btnAmPm.textContent = isPM ? 'PM' : 'AM';
+        }
+        digitalMinuteEl.textContent = String(minutesPart).padStart(2, '0');
+
+        // Time in Words readout
+        wordsTextEl.textContent = timeToWords(mins);
+      }
+
+      function setTimeMinutes(newMins, playSound = false) {
+        const normalized = normalizeDayMinutes(newMins);
+        const snapped = computeSnappedMinutes(normalized);
+        state.rawMinutes = snapped;
+        state.displayMinutes = snapped;
+        renderClock();
+        if (playSound) {
+          playTickSound(snapped % 15 === 0);
+        }
+      }
+
+      // ============================================================
+      // 7. GEARED POINTER-EVENT DRAGGING LOGIC
+      // ============================================================
+
+      /**
+       * Converts client pointer coordinates into an angle in [0, 360)
+       * where 0° is straight up (12 o'clock) and angles increase clockwise.
+       */
+      function getPointerAngleDegrees(clientX, clientY) {
+        const rect = svg.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+
+        const deg = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+        return (deg + 360) % 360;
+      }
+
+      /** Returns shortest signed angular difference from a to b in (-180, 180] */
+      function shortestAngleDelta(fromDeg, toDeg) {
+        return ((toDeg - fromDeg + 540) % 360) - 180;
+      }
+
+      function startHandDrag(handType, event) {
+        event.preventDefault();
+        ensureAudioContext();
+
+        state.draggingHand = handType;
+        const handGroup = handType === 'hour' ? hourHandGroup : minuteHandGroup;
+        handGroup.classList.add('is-dragging');
+        document.body.classList.add('dragging-clock');
+
+        try {
+          handGroup.setPointerCapture(event.pointerId);
+        } catch (err) {
+          // Safe fallback if pointer capture is unsupported
+        }
+
+        const pointerAngle = getPointerAngleDegrees(event.clientX, event.clientY);
+        const currentHandAngle =
+          handType === 'hour'
+            ? (state.rawMinutes % 720) * 0.5
+            : (state.rawMinutes % 60) * 6;
+
+        state.dragAngleOffset = shortestAngleDelta(pointerAngle, currentHandAngle);
+        state.lastHandAngle = currentHandAngle;
+      }
+
+      function moveHandDrag(event) {
+        if (!state.draggingHand) return;
+        event.preventDefault();
+
+        const pointerAngle = getPointerAngleDegrees(event.clientX, event.clientY);
+        const targetAngle = (pointerAngle + state.dragAngleOffset + 360) % 360;
+        const deltaDeg = shortestAngleDelta(state.lastHandAngle, targetAngle);
+        state.lastHandAngle = targetAngle;
+
+        // Geared mechanics:
+        // - Minute hand: 6° = 1 minute  => deltaMinutes = deltaDeg / 6
+        // - Hour hand:   0.5° = 1 minute => deltaMinutes = deltaDeg * 2
+        const deltaMinutes =
+          state.draggingHand === 'minute' ? deltaDeg / 6 : deltaDeg * 2;
+
+        const prevDisplay = state.displayMinutes;
+        state.rawMinutes = normalizeDayMinutes(state.rawMinutes + deltaMinutes);
+        state.displayMinutes = computeSnappedMinutes(state.rawMinutes);
+
+        if (state.displayMinutes !== prevDisplay) {
+          playTickSound(state.displayMinutes % 15 === 0);
+          renderClock();
+        }
+      }
+
+      function endHandDrag(event) {
+        if (!state.draggingHand) return;
+
+        const handGroup = state.draggingHand === 'hour' ? hourHandGroup : minuteHandGroup;
+        handGroup.classList.remove('is-dragging');
+        document.body.classList.remove('dragging-clock');
+
+        try {
+          if (event && event.pointerId !== undefined) {
+            handGroup.releasePointerCapture(event.pointerId);
+          }
+        } catch (err) {
+          // Ignore release errors
+        }
+
+        state.rawMinutes = state.displayMinutes;
+        state.draggingHand = null;
+      }
+
+      hourHandGroup.addEventListener('pointerdown', (e) => startHandDrag('hour', e));
+      minuteHandGroup.addEventListener('pointerdown', (e) => startHandDrag('minute', e));
+
+      window.addEventListener('pointermove', moveHandDrag, { passive: false });
+      window.addEventListener('pointerup', endHandDrag);
+      window.addEventListener('pointercancel', endHandDrag);
+
+      // ============================================================
+      // 8. TEACHING AIDS & CONTROL HANDLERS
+      // ============================================================
+      function updateToggleSwitchUI(buttonEl, isActive, isDisabled = false) {
+        buttonEl.setAttribute('aria-pressed', String(isActive));
+        buttonEl.classList.toggle('opacity-50', isDisabled);
+        const track = buttonEl.querySelector('.toggle-track');
+        const thumb = buttonEl.querySelector('.toggle-thumb');
+
+        if (isActive) {
+          track.classList.remove('bg-slate-300');
+          track.classList.add('bg-blue-500');
+          thumb.classList.add('translate-x-5');
+        } else {
+          track.classList.remove('bg-blue-500');
+          track.classList.add('bg-slate-300');
+          thumb.classList.remove('translate-x-5');
+        }
+      }
+
+      function syncVisibilityUI() {
+        layerMinuteNumbers.style.opacity = state.showMinuteNumbers ? '1' : '0';
+        layerZones.style.opacity = state.showZones ? '1' : '0';
+
+        digitalCard.classList.toggle('hidden', !state.showDigital);
+        wordsCard.classList.toggle('hidden', !state.showWords);
+
+        updateToggleSwitchUI(toggleMinuteNums, state.showMinuteNumbers);
+        updateToggleSwitchUI(toggleZones, state.showZones);
+        updateToggleSwitchUI(
+          toggleActiveZone,
+          state.highlightActiveZone,
+          !state.showZones || state.quizMode
+        );
+        updateToggleSwitchUI(toggleDigital, state.showDigital);
+        updateToggleSwitchUI(toggleWords, state.showWords);
+
+        updateZoneHighlights(normalizeDayMinutes(state.displayMinutes) % 60);
+      }
+
+      function syncSnapUI() {
+        if (state.snapTo5) {
+          btnSnap5.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white shadow-sm transition';
+          btnSnap1.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-800 transition';
+        } else {
+          btnSnap1.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white shadow-sm transition';
+          btnSnap5.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-800 transition';
+        }
+      }
+
+      function syncFormatUI() {
+        if (state.is24Hour) {
+          btnFmt24.className = 'px-2.5 py-0.5 rounded-lg bg-white text-slate-800 shadow-sm transition';
+          btnFmt12.className = 'px-2.5 py-0.5 rounded-lg text-slate-500 hover:text-slate-700 transition';
+        } else {
+          btnFmt12.className = 'px-2.5 py-0.5 rounded-lg bg-white text-slate-800 shadow-sm transition';
+          btnFmt24.className = 'px-2.5 py-0.5 rounded-lg text-slate-500 hover:text-slate-700 transition';
+        }
+      }
+
+      // Teaching aid toggle listeners
+      toggleMinuteNums.addEventListener('click', () => {
+        state.showMinuteNumbers = !state.showMinuteNumbers;
+        syncVisibilityUI();
+      });
+
+      toggleZones.addEventListener('click', () => {
+        state.showZones = !state.showZones;
+        syncVisibilityUI();
+      });
+
+      toggleActiveZone.addEventListener('click', () => {
+        state.highlightActiveZone = !state.highlightActiveZone;
+        // If user turns on Highlight Active Zone while Zones are off, turn Zones on automatically
+        if (state.highlightActiveZone && !state.showZones) {
+          state.showZones = true;
+        }
+        syncVisibilityUI();
+      });
+
+      toggleDigital.addEventListener('click', () => {
+        state.showDigital = !state.showDigital;
+        syncVisibilityUI();
+      });
+
+      toggleWords.addEventListener('click', () => {
+        state.showWords = !state.showWords;
+        syncVisibilityUI();
+      });
+
+      // Snap toggles
+      btnSnap5.addEventListener('click', () => {
+        state.snapTo5 = true;
+        syncSnapUI();
+        setTimeMinutes(state.displayMinutes, false);
+      });
+
+      btnSnap1.addEventListener('click', () => {
+        state.snapTo5 = false;
+        syncSnapUI();
+      });
+
+      // 12h / 24h Format toggles
+      btnFmt12.addEventListener('click', () => {
+        state.is24Hour = false;
+        syncFormatUI();
+        renderClock();
+      });
+
+      btnFmt24.addEventListener('click', () => {
+        state.is24Hour = true;
+        syncFormatUI();
+        renderClock();
+      });
+
+      // Tap AM/PM pill to flip by 12 hours
+      btnAmPm.addEventListener('click', () => {
+        setTimeMinutes(state.displayMinutes + 720, true);
+      });
+
+      // Quick Step Buttons (-5m, +5m, +15m)
+      document.querySelectorAll('.step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const step = parseInt(btn.getAttribute('data-step'), 10);
+          setTimeMinutes(state.displayMinutes + step, true);
+        });
+      });
+
+      // Random Time Button
+      btnRandom.addEventListener('click', () => {
+        const step = state.snapTo5 ? 5 : 1;
+        const slots = MINUTES_PER_DAY / step;
+        const randSlot = Math.floor(Math.random() * slots);
+        setTimeMinutes(randSlot * step, true);
+      });
+
+      // Current Time Button
+      btnNow.addEventListener('click', () => {
+        const now = new Date();
+        const total = now.getHours() * 60 + now.getMinutes();
+        if (now.getMinutes() % 5 !== 0 && state.snapTo5) {
+          state.snapTo5 = false;
+          syncSnapUI();
+        }
+        setTimeMinutes(total, true);
+      });
+
+      // Sound Toggle
+      btnSound.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        btnSound.setAttribute('aria-pressed', String(state.soundEnabled));
+        soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+        if (state.soundEnabled) playTickSound(true);
+      });
+
+      // Read Clock Time Out Loud Button
+      btnSpeak.addEventListener('click', speakCurrentClockTime);
+
+      // Language Switcher Combo Box
+      if (langSelect) {
+        langSelect.addEventListener('change', () => {
+          const chosen = langSelect.value;
+          if (chosen && TRANSLATIONS[chosen] && chosen !== state.lang) {
+            if ('speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              setSpeakingVisual(false);
+            }
+            state.lang = chosen;
+            applyTranslations();
+          }
+        });
+      }
+
+      // ============================================================
+      // 9. QUIZ MODE, HINTS & CELEBRATION ANIMATION
+      // ============================================================
+      function renderQuizPrompt() {
+        const candidate = state.quizTargetMinutes;
+        if (state.quizPromptIsWords) {
+          quizTargetText.textContent = timeToWords(candidate);
+        } else {
+          const targetHour = Math.floor(candidate / 60) % 12;
+          const targetMin = candidate % 60;
+          const displayH = targetHour === 0 ? 12 : targetHour;
+          const displayM = String(targetMin).padStart(2, '0');
+          quizTargetText.textContent = `${displayH}:${displayM}`;
+        }
+      }
+
+      function generateQuizQuestion() {
+        let targetHour = Math.floor(Math.random() * 12); // 0..11
+        let targetMin = 0;
+
+        if (state.quizDifficulty === 'easy') {
+          targetMin = Math.random() < 0.5 ? 0 : 30;
+          state.snapTo5 = true;
+          syncSnapUI();
+        } else if (state.quizDifficulty === 'medium') {
+          targetMin = Math.floor(Math.random() * 12) * 5;
+          state.snapTo5 = true;
+          syncSnapUI();
+        } else {
+          targetMin = Math.floor(Math.random() * 60);
+          state.snapTo5 = false;
+          syncSnapUI();
+        }
+
+        const candidate = targetHour * 60 + targetMin;
+
+        // Avoid repeating the exact same target twice in a row
+        if (candidate === state.quizTargetMinutes) {
+          return generateQuizQuestion();
+        }
+
+        state.quizTargetMinutes = candidate;
+        state.quizAnsweredCorrectly = false;
+        state.quizPromptIsWords = Math.random() < 0.55;
+        renderQuizPrompt();
+
+        quizFeedbackEl.classList.add('hidden');
+        btnQuizCheck.classList.remove('hidden');
+        btnQuizNext.classList.add('hidden');
+      }
+
+      /** Generates a friendly localized hint for the current quiz target */
+      function showQuizHint() {
+        const target = state.quizTargetMinutes % 720;
+        const h = Math.floor(target / 60) % 12;
+        const displayH = h === 0 ? 12 : h;
+        const nextH = displayH === 12 ? 1 : displayH + 1;
+        const m = target % 60;
+        const mPad = String(m).padStart(2, '0');
+
+        let hintText = '';
+
+        if (state.lang === 'nl') {
+          if (m === 0) {
+            hintText = `Rode wijzer op ${displayH}, blauwe wijzer op 12 (UUR).`;
+          } else if (m === 30) {
+            hintText = `Rode wijzer tussen ${displayH} en ${nextH}, blauwe wijzer op 6 (HALF).`;
+          } else if (m <= 15) {
+            hintText = `Rode wijzer net voorbij ${displayH}, blauwe wijzer bij ${mPad} (OVER).`;
+          } else if (m < 30) {
+            hintText = `Rode wijzer tussen ${displayH} en ${nextH}, blauwe wijzer bij ${mPad} (VOOR HALF).`;
+          } else if (m < 45) {
+            hintText = `Rode wijzer voorbij het midden richting ${nextH}, blauwe wijzer bij ${mPad} (OVER HALF).`;
+          } else {
+            hintText = `Rode wijzer bijna op ${nextH}, blauwe wijzer bij ${mPad} (VOOR).`;
+          }
+        } else if (state.lang === 'tr') {
+          if (m === 0) {
+            hintText = `Kırmızı akrep ${displayH} üzerinde, mavi yelkovan 12'de (00).`;
+          } else if (m === 30) {
+            hintText = `Kırmızı akrep ${displayH} ile ${nextH} arasında, mavi yelkovan 6'da (30).`;
+          } else if (m < 30) {
+            hintText = `Kırmızı akrep ${displayH} civarında, mavi yelkovan ${mPad} (GEÇE) tarafında.`;
+          } else {
+            hintText = `Kırmızı akrep ${nextH} sayısına yakın, mavi yelkovan ${mPad} (KALA) tarafında.`;
+          }
+        } else {
+          if (m === 0) {
+            hintText = `Red hour hand on ${displayH}, blue minute hand on 12 (00).`;
+          } else if (m === 30) {
+            hintText = `Red hour hand halfway between ${displayH} and ${nextH}, blue hand on 6 (30).`;
+          } else if (m < 30) {
+            hintText = `Red hour hand past ${displayH}, blue minute hand at ${mPad} (PAST side).`;
+          } else {
+            hintText = `Red hour hand approaching ${nextH}, blue minute hand at ${mPad} (TO side).`;
+          }
+        }
+
+        quizFeedbackEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-amber-50', 'text-amber-700', 'animate-pop');
+        void quizFeedbackEl.offsetWidth; // Trigger reflow for animation
+        quizFeedbackEl.textContent = `💡 ${hintText}`;
+        quizFeedbackEl.classList.add('bg-amber-50', 'text-amber-700', 'animate-pop');
+      }
+
+      function spawnConfettiBurst() {
+        const colors = ['#F43F5E', '#3B82F6', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899'];
+        confettiLayer.innerHTML = '';
+
+        for (let i = 0; i < 28; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+
+          const angle = (Math.PI * 2 * i) / 28 + (Math.random() * 0.3 - 0.15);
+          const dist = 110 + Math.random() * 90;
+          const tx = Math.cos(angle) * dist;
+          const ty = Math.sin(angle) * dist - 20;
+          const rot = Math.floor(Math.random() * 540 - 270);
+
+          piece.style.left = '50%';
+          piece.style.top = '50%';
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+          piece.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+          piece.style.setProperty('--rot', `${rot}deg`);
+
+          confettiLayer.appendChild(piece);
+        }
+
+        setTimeout(() => {
+          confettiLayer.innerHTML = '';
+        }, 950);
+      }
+
+      function checkQuizAnswer() {
+        const current12h = state.displayMinutes % 720;
+        const target12h = state.quizTargetMinutes % 720;
+        const t = TRANSLATIONS[state.lang] || TRANSLATIONS.en;
+
+        quizFeedbackEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-amber-50', 'text-amber-700', 'animate-pop');
+        void quizFeedbackEl.offsetWidth;
+
+        if (current12h === target12h) {
+          state.quizAnsweredCorrectly = true;
+          state.quizStreak += 1;
+          quizStreakEl.textContent = String(state.quizStreak);
+
+          const praises = t.praises;
+          quizFeedbackEl.textContent = praises[Math.floor(Math.random() * praises.length)];
+          quizFeedbackEl.classList.add('bg-emerald-50', 'text-emerald-700', 'animate-pop');
+
+          btnQuizCheck.classList.add('hidden');
+          btnQuizNext.classList.remove('hidden');
+
+          playSuccessChime();
+          spawnConfettiBurst();
+        } else {
+          state.quizStreak = 0;
+          quizStreakEl.textContent = '0';
+
+          const currH = Math.floor(current12h / 60);
+          const targH = Math.floor(target12h / 60);
+          const currM = current12h % 60;
+          const targM = target12h % 60;
+
+          let hint = t.hintDefault;
+          if (currH !== targH && currM === targM) {
+            hint = t.hintHour;
+          } else if (currH === targH && currM !== targM) {
+            hint = t.hintMinute;
+          }
+
+          quizFeedbackEl.textContent = `💡 ${hint}`;
+          quizFeedbackEl.classList.add('bg-amber-50', 'text-amber-700', 'animate-pop');
+          playTryAgainSound();
+        }
+      }
+
+      function setMode(isQuiz) {
+        if (state.quizMode === isQuiz) return;
+        state.quizMode = isQuiz;
+
+        if (isQuiz) {
+          state.savedShowDigital = state.showDigital;
+          state.savedShowWords = state.showWords;
+          state.showDigital = false;
+          state.showWords = false;
+          syncVisibilityUI();
+
+          btnModeQuiz.className = 'px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-amber-600 shadow-sm flex items-center gap-1';
+          btnModePractice.className = 'px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-800';
+          quizBanner.classList.remove('hidden');
+
+          generateQuizQuestion();
+        } else {
+          state.showDigital = state.savedShowDigital;
+          state.showWords = state.savedShowWords;
+          syncVisibilityUI();
+
+          btnModePractice.className = 'px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-blue-600 shadow-sm';
+          btnModeQuiz.className = 'px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-800 flex items-center gap-1';
+          quizBanner.classList.add('hidden');
+        }
+      }
+
+      btnModePractice.addEventListener('click', () => setMode(false));
+      btnModeQuiz.addEventListener('click', () => setMode(true));
+
+      btnQuizCheck.addEventListener('click', checkQuizAnswer);
+      btnQuizNext.addEventListener('click', generateQuizQuestion);
+      btnQuizHint.addEventListener('click', showQuizHint);
+      btnQuizSkip.addEventListener('click', generateQuizQuestion);
+
+      // Quiz Difficulty Pills
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.quizDifficulty = btn.getAttribute('data-diff');
+          document.querySelectorAll('.diff-btn').forEach((b) => {
+            b.className = 'diff-btn px-2 py-0.5 rounded-full text-slate-500 hover:text-slate-700';
+          });
+          btn.className = 'diff-btn px-2 py-0.5 rounded-full bg-white text-emerald-600 shadow-sm';
+          generateQuizQuestion();
+        });
+      });
+
+      // ============================================================
+      // 10. PWA / ADD TO HOME SCREEN SUPPORT (Android & iOS)
+      // ============================================================
+      let deferredInstallPrompt = null;
+
+      function isRunningStandalone() {
+        return (
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.navigator.standalone === true
+        );
+      }
+
+      function isIOSDevice() {
+        const ua = window.navigator.userAgent || '';
+        const isClassicIOS = /iPad|iPhone|iPod/.test(ua);
+        const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        return isClassicIOS || isIPadOS;
+      }
+
+      function isFirefoxAndroid() {
+        const ua = window.navigator.userAgent || '';
+        return /Android/i.test(ua) && /Firefox/i.test(ua);
+      }
+
+      /**
+       * Wires up the native Android/Chrome install prompt and provides
+       * an Add-to-Home-Screen instruction modal for iOS Safari & Firefox Android users.
+       */
+      function initPWAInstallSupport() {
+        try {
+          const iosModal = document.getElementById('ios-install-modal');
+          const iosDescEl = iosModal ? iosModal.querySelector('[data-i18n="iosInstallDesc"]') : null;
+          const btnIosClose = document.getElementById('btn-ios-install-close');
+          const showInstallBtn = () => {
+            if (!btnInstall) return;
+            btnInstall.classList.remove('hidden');
+            btnInstall.classList.add('flex');
+          };
+          const hideInstallBtn = () => {
+            if (!btnInstall) return;
+            btnInstall.classList.add('hidden');
+            btnInstall.classList.remove('flex');
+          };
+
+          // On iOS Safari and Firefox for Android (where beforeinstallprompt does not fire),
+          // show the Install button to open browser-specific Add-to-Home-Screen instructions
+          if ((isIOSDevice() || isFirefoxAndroid()) && !isRunningStandalone()) {
+            showInstallBtn();
+          }
+
+          window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            showInstallBtn();
+          });
+
+          window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            hideInstallBtn();
+          });
+
+          if (btnInstall) {
+            btnInstall.addEventListener('click', async () => {
+              if (deferredInstallPrompt) {
+                try {
+                  deferredInstallPrompt.prompt();
+                  await deferredInstallPrompt.userChoice;
+                } catch (err) {
+                  // Ignore prompt cancellation errors
+                } finally {
+                  deferredInstallPrompt = null;
+                  hideInstallBtn();
+                }
+              } else if ((isIOSDevice() || isFirefoxAndroid()) && iosModal) {
+                if (iosDescEl) {
+                  const dict = TRANSLATIONS[state.lang] || TRANSLATIONS.nl;
+                  iosDescEl.textContent = isFirefoxAndroid() ? dict.firefoxInstallDesc : dict.iosInstallDesc;
+                }
+                iosModal.classList.remove('hidden');
+              }
+            });
+          }
+
+          if (btnIosClose && iosModal) {
+            btnIosClose.addEventListener('click', () => {
+              iosModal.classList.add('hidden');
+            });
+            iosModal.addEventListener('click', (e) => {
+              if (e.target === iosModal) {
+                iosModal.classList.add('hidden');
+              }
+            });
+          }
+        } catch (err) {
+          // Never interrupt clock startup in restricted environments
+        }
+      }
+
+      // ============================================================
+      // 11. INITIALIZATION
+      // ============================================================
+      populateLanguageSelect();
+      buildClockDial();
+      syncVisibilityUI();
+      syncSnapUI();
+      syncFormatUI();
+      applyTranslations();
+      initPWAInstallSupport();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .catch((err) => console.warn('SW registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>
